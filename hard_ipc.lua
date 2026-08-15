@@ -31,8 +31,14 @@ function require_ipc(ipc_signature, result_type, arg_types)
     end
     if result_type == nil then
         log_(LEVEL_DEBUG, _text, "loaded action IPC", ipc_signature)
+        if not subscriber.HasAction then
+            log_(LEVEL_ERROR, _text, "Warning: IPC not ready. Is the IPC registered?", "signature:", ipc_signature)
+        end
         ipc_cache_actions[ipc_signature] = subscriber
     else
+        if not subscriber.HasFunction then
+            log_(LEVEL_ERROR, _text, "Warning: IPC not ready. Is the IPC registered?", "signature:", ipc_signature)
+        end
         log_(LEVEL_DEBUG, _text, "loaded function IPC", ipc_signature)
         ipc_cache_functions[ipc_signature] = subscriber
     end
@@ -45,14 +51,20 @@ function invoke_ipc(ipc_signature, ...)
         error("IPC not ready", "signature:", ipc_signature, "is not loaded")
     end
     if function_subscriber ~= nil then
+        if not function_subscriber.HasFunction then
+            error("IPC not ready", "signature:", ipc_signature, "function subscriber has no function")
+        end
         local result = function_subscriber:InvokeFunc(...)
         if result == function_subscriber then
             error("Function IPC failed", "signature:", ipc_signature)
         end
         return result
     end
-    -- otherwise its action IPC
 
+    -- otherwise its action IPC
+    if not action_subscriber.HasAction then
+        error("IPC not ready", "signature:", ipc_signature, "action subscriber has no action")
+    end
     local result = action_subscriber:InvokeAction(...)
     if result == action_subscriber then
         error("IPC failed", "signature:", ipc_signature)

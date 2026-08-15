@@ -296,6 +296,8 @@ end
 
 function change_character(char, world)
     reset_gearset_cache()
+
+    collectgarbage("collect")
     local ti = ResetTimeout()
     char = char_canonical_name(char)
     world = title_case(default(world, char_homeworld(char)))
