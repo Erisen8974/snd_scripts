@@ -19,6 +19,9 @@ function require_ipc(ipc_signature, result_type, arg_types)
             error("Bad argument", "argument types should be strings")
         end
         arg_types[i] = Type.GetType(v)
+        if arg_types[i] == nil then
+            error("Bad type", i, "type not found", v)
+        end
     end
     local method = get_generic_method(Svc.PluginInterface:GetType(), 'GetIpcSubscriber', arg_types)
     if method.Invoke == nil then

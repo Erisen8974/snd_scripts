@@ -1,5 +1,6 @@
 require 'utils'
 require 'luasharp'
+require 'hard_ipc'
 require 'extra_ipcs'
 require 'path_helpers'
 require 'inventory_buddy'
@@ -165,4 +166,15 @@ function questy_ar_watcher(early_pause, interval)
         log_(LEVEL_DEBUG, _text, "Character changed, restarting questy")
         yield('/qst start')
     end
+end
+
+function questy_run_quest(quest_number)
+    require_ipc("Questionable.StartSingleQuest", "System.Boolean", { "System.String" })
+    r = invoke_ipc("Questionable.StartSingleQuest", tostring(quest_number))
+    if not r then
+        error("Questy failed to start quest", quest_number)
+    end
+    local quest_controller = _questy_get_quest_controller()
+    quest_controller.StopAfterCurrentQuest = true
+    repeat wait(1) until not IPC.Questionable.IsRunning()
 end
