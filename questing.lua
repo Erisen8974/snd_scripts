@@ -178,3 +178,21 @@ function questy_run_quest(quest_number)
     quest_controller.StopAfterCurrentQuest = true
     repeat wait(1) until not IPC.Questionable.IsRunning()
 end
+
+function do_quest_with_rewards(quest_id, reward_ids)
+    if quest_id ~= nil then
+        wait_ready(2, .5, true, .1)
+        questy_run_quest(quest_id)
+    end
+    wait_ready(2, .5, true, .1)
+    if reward_ids ~= nil then
+        for _, reward_id in pairs(reward_ids) do
+            item = Inventory.GetInventoryItem(reward_id)
+            if item == nil then error("didnt get item", reward_id) end
+            item:Use()
+            wait_ready(2, .5, true, .1)
+            item = Inventory.GetInventoryItem(reward_id)
+            if item ~= nil then error("didnt use item", reward_id) end
+        end
+    end
+end

@@ -354,14 +354,40 @@ function make_calling_conventions(callingConventions)
     return luanet.enum(CallingConventions, flags)
 end
 
+function resolve_type_or_typename(type_or_name)
+    if type(type_or_name) == 'string' then
+        return Type.GetType(type_or_name)
+    elseif type(type_or_name) == 'userdata' then
+        return type_or_name
+    else
+        error("Invalid type or name", "expected string or userdata, got", type(type_or_name))
+    end
+end
+
+function make_type_array(types_or_names)
+    local types = {}
+    for i, v in pairs(types_or_names) do
+        types[i] = resolve_type_or_typename(v)
+        if types[i] == nil then
+            error("Invalid type or name", "type not found for", v)
+        end
+    end
+    return luanet.make_array(Type, types)
+end
+
 --- ########################
 --- ####### Generics #######
 --- ########################
 function get_generic_method(targetType, method_name, genericTypes)
-    local genericArgsArr = luanet.make_array(Type, genericTypes)
+    local genericArgsArr = make_type_array(genericTypes)
+    log_(LEVEL_VERBOSE, _text, "Searching for generic method", method_name, "with", #genericTypes, "generic args")
+    log_(LEVEL_VERBOSE, _array, genericArgsArr)
     local methods = targetType:GetMethods()
     for i = 0, methods.Length - 1 do
         local m = methods[i]
+        log_(LEVEL_VERBOSE, _text, "Checking method", m.Name,
+            "IsGenericMethodDefinition:", m.IsGenericMethodDefinition,
+            "GenericArgs:", m:GetGenericArguments().Length)
         if m.Name == method_name and m.IsGenericMethodDefinition and m:GetGenericArguments().Length == genericArgsArr.Length then
             return m:MakeGenericMethod(genericArgsArr)
         end

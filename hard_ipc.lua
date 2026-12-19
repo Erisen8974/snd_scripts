@@ -14,15 +14,6 @@ function require_ipc(ipc_signature, result_type, arg_types)
     end
     arg_types = default(arg_types, {})
     arg_types[#arg_types + 1] = default(result_type, 'System.Object')
-    for i, v in pairs(arg_types) do
-        if type(v) ~= 'string' then
-            error("Bad argument", "argument types should be strings")
-        end
-        arg_types[i] = Type.GetType(v)
-        if arg_types[i] == nil then
-            error("Bad type", i, "type not found", v)
-        end
-    end
     local method = get_generic_method(Svc.PluginInterface:GetType(), 'GetIpcSubscriber', arg_types)
     if method.Invoke == nil then
         error("GetIpcSubscriber not found", "No IPC subscriber for", #arg_types, "arguments")
@@ -57,6 +48,7 @@ function invoke_ipc(ipc_signature, ...)
         if not function_subscriber.HasFunction then
             error("IPC not ready", "signature:", ipc_signature, "function subscriber has no function")
         end
+        log_(LEVEL_DEBUG, _text, "invoking function IPC", ipc_signature, "with args", ...)
         local result = function_subscriber:InvokeFunc(...)
         if result == function_subscriber then
             error("Function IPC failed", "signature:", ipc_signature)
@@ -68,6 +60,7 @@ function invoke_ipc(ipc_signature, ...)
     if not action_subscriber.HasAction then
         error("IPC not ready", "signature:", ipc_signature, "action subscriber has no action")
     end
+    log_(LEVEL_DEBUG, _text, "invoking action IPC", ipc_signature, "with args", ...)
     local result = action_subscriber:InvokeAction(...)
     if result == action_subscriber then
         error("IPC failed", "signature:", ipc_signature)
@@ -78,7 +71,7 @@ function get_shared_data(tag, data_type)
     if shared_data_cache[tag] ~= nil then
         return shared_data_cache[tag]
     end
-    local method = get_generic_method(Svc.PluginInterface:GetType(), 'GetData', { Type.GetType(data_type) })
+    local method = get_generic_method(Svc.PluginInterface:GetType(), 'GetData', { data_type })
     local sig = luanet.make_array(Object, { tag })
     local so = method:Invoke(Svc.PluginInterface, sig)
     if so == sig then

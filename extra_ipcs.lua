@@ -142,6 +142,7 @@ end
 
 local QUESTY = 'Questionable'
 
+
 function _zone_has_unlocked_aetheryte()
     local zone = Svc.ClientState.TerritoryType
     local row = luminia_row_checked("TerritoryType", zone).Aetheryte.RowId
@@ -188,6 +189,10 @@ function questy_stop_blocking(interval)
     repeat wait(interval) until not IPC.Questionable.IsRunning()
     log_(LEVEL_DEBUG, _text, "Questy stopped, running multi mode")
     questy_reenable()
+end
+
+function questy_is_running()
+
 end
 
 local LIFESTREAM = 'Lifestream'
@@ -276,4 +281,140 @@ function glamourlog_entrust_all(block)
         glamourlog_block()
     end
     return true
+end
+
+local GNC = "GatherChill"
+local GNC_ITEMS = GNC .. ".GatherItems"
+local GNC_ITEM = GNC .. ".GatherItem"
+local GNC_BUSY = GNC .. ".IsBusy"
+local GNC_STOP = GNC .. ".Stop"
+local GNC_CAN_GATHER = GNC .. ".CanGather"
+
+local function get_map_allowance_time()
+    local UIState = cs_instance("FFXIVClientStructs.FFXIV.Client.Game.UI.UIState")
+
+    return UIState:GetNextMapAllowanceTimestamp()
+end
+
+local function has_map_allowances()
+    local next_map = get_map_allowance_time()
+    if next_map < 0 then
+        local UIState = cs_instance("FFXIVClientStructs.FFXIV.Client.Game.UI.UIState")
+        UIState:RequestResetTimestamps()
+        next_map = get_map_allowance_time()
+    end
+    return next_map < os.time(os.date("!*t"))
+end
+
+local function is_map_name(name)
+    return string.find(name, "Timeworn") and string.find(name, "Map")
+end
+
+local function gnc_can_gather_item(item_id)
+    require_ipc(GNC_CAN_GATHER, 'System.Boolean', { 'System.UInt32' })
+    if not invoke_ipc(GNC_CAN_GATHER, item_id) then
+        log_(LEVEL_DEBUG, _text, "GNC cannot gather item", item_id)
+        return false
+    end
+    local item = luminia_row_checked("Item", item_id)
+    if (item.IsUnique and Inventory.GetItemCount(item_id) > 0) then
+        log_(LEVEL_DEBUG, _text, "Cannot gather item", item_id,
+            "because it is unique and already in inventory")
+        return false
+    end
+    if is_map_name(item.Name) and not has_map_allowances() then
+        log_(LEVEL_DEBUG, _text, "Cannot gather item", item_id,
+            "because it is a map and map allowances are not available")
+        return false
+    end
+    return true
+end
+
+function gnc_gather_map()
+    if not has_map_allowances() then
+        log_(LEVEL_DEBUG, _text, "No map allowances available")
+        return
+    end
+    local party_maps = {
+        46185, --DT+
+        43557, --DT
+
+        39591, --EW+
+        36612, --EW
+
+        26745, --ShB
+
+        17836, --SB
+
+        12243  --HW
+    }
+
+    gnc_gather(party_maps)
+end
+
+function gnc_gather(items)
+    for _, value in ipairs(items) do
+        local item_id = value
+        local count = 1
+        if type(value) == "table" then
+            item_id = value[1]
+            count = value[2]
+        end
+        if gnc_can_gather_item(item_id) then
+            gnc_gather_one(item_id, count)
+        else
+            log_(LEVEL_DEBUG, _text, "Skipping item", item_id, "because it cannot be gathered")
+        end
+    end
+    --[[
+    local vt_ty = Type.GetType("System.ValueTuple")
+    local vt_arr_ty = Type.GetType("System.ValueTuple`2[System.UInt32,System.Int32][]")
+    local make_vt = get_generic_method(vt_ty, "Create", { 'System.UInt32', 'System.Int32' })
+    local c_items = {}
+    for _, item in ipairs(items) do
+        local tuple = make_vt:Invoke(vt_ty, luanet.make_array(Object, { item[1], item[2] }))
+        log_(LEVEL_DEBUG, _text, "adding item to gather list", tuple, "itemid:", item[1],
+            "count:", item[2], "type:", tuple:GetType())
+        table.insert(c_items, tuple)
+    end
+    require_ipc(GNC_ITEMS, 'System.Int32', { 'System.ValueTuple`2[System.UInt32,System.Int32][]' })
+    log_(LEVEL_DEBUG, _text, "creating array for", #c_items, "items")
+    log_(LEVEL_DEBUG, _table, c_items)
+    local vt_arr = Activator.CreateInstance(vt_arr_ty)
+    for i, item in ipairs(c_items) do
+        vt_arr:SetValue(item, i - 1)
+    end
+    log_(LEVEL_DEBUG, _array, vt_arr)
+    local res = invoke_ipc(GNC_ITEMS, vt_arr)
+    log_(LEVEL_DEBUG, _text, "GNC GatherItems returned", res)
+    wait_gnc_idle(max_time)
+    ]]
+end
+
+function gnc_gather_one(item_id, count, max_time)
+    count = default(count, 1)
+    require_ipc(GNC_ITEM, 'System.Boolean', { 'System.UInt32', 'System.Int32' })
+    local res = invoke_ipc(GNC_ITEM, item_id, count)
+    log_(LEVEL_DEBUG, _text, "GNC GatherItem returned", res)
+    wait_gnc_idle(max_time)
+end
+
+function wait_gnc_idle(max_wait)
+    require_ipc(GNC_BUSY, 'System.Boolean', {})
+    local ti = nil
+    if max_wait ~= nil then
+        ti = ResetTimeout()
+    end
+    repeat
+        if ti ~= nil then
+            CheckTimeout(max_wait, ti, "wait_gnc_idle timed out")
+        end
+        wait(1)
+        local busy = invoke_ipc(GNC_BUSY)
+    until not busy
+end
+
+function gnc_stop()
+    require_ipc(GNC_STOP, nil, {})
+    invoke_ipc(GNC_STOP)
 end

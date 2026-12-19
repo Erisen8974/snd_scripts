@@ -306,9 +306,12 @@ function change_character(char, world)
 
     log_(LEVEL_DEBUG, _text, "Changing to character", target)
 
-    if Player.Entity.Name == char and luminia_row_checked("World", Player.Entity.HomeWorld).Name == world then
-        log_(LEVEL_DEBUG, _text, "Already on target character", target)
-        return
+    local ent = Player.Entity
+    if ent ~= nil then
+        if ent.Name == char and luminia_row_checked("World", ent.HomeWorld).Name == world then
+            log_(LEVEL_DEBUG, _text, "Already on target character", target)
+            return
+        end
     end
 
     lifestream_command_blocking(target)
@@ -789,6 +792,7 @@ function ResetTimeout()
     return os.clock()
 end
 
+local __LAST_CHECK_TIMEOUT_STATUS_REPORT = 0
 function CheckTimeout(max_duration, wait_info, ...)
     if wait_info == nil then
         error("wait_info is nil", "Must be initialized with ResetTimeout()", ...)
@@ -798,6 +802,12 @@ function CheckTimeout(max_duration, wait_info, ...)
     end
     if os.clock() > wait_info + max_duration then
         error("Max duration reached", ...)
+    end
+    if os.clock() - __LAST_CHECK_TIMEOUT_STATUS_REPORT > 30 then
+        log_(LEVEL_DEBUG, _text, "CheckTimeout currently blocked for", string.format("%.1f", os.clock() - wait_info),
+            "of up to", max_duration,
+            "for:", ...)
+        __LAST_CHECK_TIMEOUT_STATUS_REPORT = os.clock()
     end
 end
 

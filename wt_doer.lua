@@ -2,14 +2,14 @@ require 'utils'
 require 'path_helpers'
 require 'inventory_buddy'
 
-local fixed_members = { "Graha", "Yshtola" } -- allrounder + DPS
-local support_fill = "Krile"                 -- if youre support add another DPS Graha fills the other support role
-local dps_fill = "Thancred"                  -- if youre dps add tank and Graha fills healer
+local fixed_members = { "Graha", "Yshtola" } -- all-rounder + DPS
+local support_fill = "Krile"                 -- if you're support add another DPS Graha fills the other support role
+local dps_fill = "Thancred"                  -- if you're dps add tank and Graha fills healer
 
 local duty_blacklist = {}
 function reset_blacklist()
     duty_blacklist = {
-        --447, -- Limitless Blue, doesnt touch the hookshots, should work now with the path
+        --447, -- Limitless Blue, doesn't touch the hookshots, should work now with the path
         577, -- P1T6 ex, no module support, falls off the platform
         --720, -- emanation ex, no module support, sometimes works, depends if the vril mech is used too fast
         748, -- Phantom train, gets caught by the ghosties and gets stuck
@@ -70,13 +70,13 @@ function get_wt()
         error("AlreadyHaveWT",
             "Weekly Bingo Journal already exists and is not expired, turn in first")
     end
-
+    local ti = ResetTimeout()
     repeat
         local entity = get_closest_entity("Khloe Aliapoh", true)
         entity:SetAsTarget()
         entity:Interact()
         wait(.1)
-        CheckTimeout(2, ti, "Talking to Khloe Aliapoh didnt work")
+        CheckTimeout(2, ti, "Talking to Khloe Aliapoh didn't work")
         wait(.1)
     until IsAddonReady("Talk") or IsAddonReady("SelectString")
 
@@ -107,6 +107,7 @@ function wt_duty()
                 log_(LEVEL_INFO, _text, "Bingo cell", i, "not supported type", duty.Data, '-', wt_item_name(duty))
             else
                 -- try to do the duty
+                log_(LEVEL_VERBOSE, _text, "Bingo cell", i, "type", duty.Type, "selected duty", duty.Data, '-', content)
                 local instance_id = content.TerritoryType.RowId
                 local type, unsync = wt_duty_type(content)
                 if duty_executable(content) then
@@ -126,22 +127,22 @@ end
 function run_content(type, unsync, instance_id, validate)
     for_wt = default(for_wt, true)
     local pre_validation = validate()
-    local s = os.clock()
-    repeat
-        IPC.AutoDuty.Stop()
-        InstancedContent.LeaveCurrentContent()
-        if os.clock() - s > 60 then
-            log_(LEVEL_ERROR, _text, "Failed to queue instance", instance_id, "blacklisting it.")
-            table.insert(duty_blacklist, instance_id)
-            return
-        end
-        setup_content(type, unsync)
-        IPC.AutoDuty.Run(instance_id, 1, false)
-        local c = os.clock()
-        repeat
-            wait(1)
-        until Svc.ClientState.TerritoryType == instance_id or os.clock() - c > 15
-    until Svc.ClientState.TerritoryType == instance_id
+    --local s = os.clock()
+    --repeat
+    --    IPC.AutoDuty.Stop()
+    --    InstancedContent.LeaveCurrentContent()
+    --    if os.clock() - s > 60 then
+    --        log_(LEVEL_ERROR, _text, "Failed to queue instance", instance_id, "blacklisting it.")
+    --        table.insert(duty_blacklist, instance_id)
+    --        return
+    --    end
+    setup_content(type, unsync)
+    IPC.AutoDuty.Run(instance_id, 1, false)
+    --    local c = os.clock()
+    --    repeat
+    --        wait(1)
+    --    until Svc.ClientState.TerritoryType == instance_id or os.clock() - c > 15
+    --until Svc.ClientState.TerritoryType == instance_id
     repeat
         wait(1)
     until IPC.AutoDuty.IsStopped()
@@ -156,14 +157,14 @@ function run_content(type, unsync, instance_id, validate)
 end
 
 function setup_content(type, unsync)
-    IPC.AutoDuty.SetConfig("autoDutyModeEnum", "Looping")
+    IPC.AutoDuty.SetConfig("Meta.AutoDutyModeEnum", "Looping")
     IPC.AutoDuty.SetConfig("leveling", "None")
     if type == "Dungeons" and unsync then
-        IPC.AutoDuty.SetConfig("dutyModeEnum", "Regular")
-        IPC.AutoDuty.SetConfig("Unsynced", "True")
+        IPC.AutoDuty.SetConfig("Meta.DutyModeEnum", "Regular")
+        IPC.AutoDuty.SetConfig("Meta.Unsynced", "True")
     elseif type == "Dungeons" and not unsync then
-        IPC.AutoDuty.SetConfig("Unsynced", "False")
-        IPC.AutoDuty.SetConfig("dutyModeEnum", "Trust")
+        IPC.AutoDuty.SetConfig("Meta.Unsynced", "False")
+        IPC.AutoDuty.SetConfig("Meta.DutyModeEnum", "Trust")
         local command = String[4]
         command[0] = "set"
         command[1] = fixed_members[1]
@@ -177,11 +178,11 @@ function setup_content(type, unsync)
         log_(LEVEL_INFO, _array, command)
         IPC.AutoDuty.SetConfig("SelectedTrustMembers", command)
     elseif type == "Raids" and unsync then
-        IPC.AutoDuty.SetConfig("dutyModeEnum", "Raid")
-        IPC.AutoDuty.SetConfig("Unsynced", "True")
+        IPC.AutoDuty.SetConfig("Meta.DutyModeEnum", "Raid")
+        IPC.AutoDuty.SetConfig("Meta.Unsynced", "True")
     elseif type == "Trials" and unsync then
-        IPC.AutoDuty.SetConfig("dutyModeEnum", "Trial")
-        IPC.AutoDuty.SetConfig("Unsynced", "True")
+        IPC.AutoDuty.SetConfig("Meta.DutyModeEnum", "Trial")
+        IPC.AutoDuty.SetConfig("Meta.Unsynced", "True")
     else
         error("NotImplemented", "Duty type", type, unsync, "not configured")
     end
@@ -195,7 +196,7 @@ function duty_executable(content)
             unsync)
         return false
     elseif type == "Trials" and content.ClassJobLevelRequired > 70 then
-        log_(LEVEL_DEBUG, _text, "Not supported", content.Name, "type", type, "dont work well above level 70 but needs",
+        log_(LEVEL_DEBUG, _text, "Not supported", content.Name, "type", type, "don't work well above level 70 but needs",
             content.ClassJobLevelRequired)
         return false
     elseif not IPC.AutoDuty.ContentHasPath(instance_id) then
@@ -218,7 +219,7 @@ end
 
 function get_content_row(content_id)
     local duty = Excel.GetRow("TerritoryType", content_id)
-    if duty == nil then
+    if duty == nil or duty.ContentFinderCondition.RowId == 0 then
         return error("InvalidDuty", "no duty with territory ID", content_id)
     end
     return duty.ContentFinderCondition
@@ -232,7 +233,7 @@ function wt_pick_high_level_duty(level)
         return get_content_row(742) --Hell's Lid
     elseif level == 90 then
         --return get_content_row(973)  --The Dead Ends, not stable, first boss has mechanic requiring 2 players
-        --return get_content_row(976)  --Smileton, no bossmod support
+        --return get_content_row(976)  --Smileton, no boss mod support
         return get_content_row(1070) --The Fell Court of Troia
     elseif level == 100 then
         return get_content_row(1266) --The Underkeep
@@ -241,10 +242,11 @@ function wt_pick_high_level_duty(level)
 end
 
 function wt_pick_leveling_duty(level)
+    log_(LEVEL_VERBOSE, _text, "Picking leveling duty for level", level)
     if level == 1 then
         return get_content_row(1040) -- Haukke Manor
     elseif level == 51 then
-        return get_content_row(434)  -- Dusk Vigil
+        return get_content_row(1366) -- Dusk Vigil
     elseif level == 81 then
         return get_content_row(952)  -- Tower of Zot
     end
@@ -304,10 +306,10 @@ function raid_id_to_duty(raid_id)
     error("NotImplemented", "Raid", raid_id, "is not implemented")
 end
 
--- I dont think they use most of these anymore, so just crash and implement it when they come up.
+-- I don't think they use most of these anymore, so just crash and implement it when they come up.
 function wt_pick_duty(duty)
     if duty.Type == 0 then
-        -- Specicfic duty, Data == duty_id
+        -- Specific duty, Data == duty_id
         return get_duty_row(duty.Data)
     elseif duty.Type == 1 then
         -- X0 dungeons, Data == X0
